@@ -99,6 +99,7 @@ fun HistoryScreen(viewModel: AppViewModel) {
 
 @Composable
 private fun HistoryRow(entry: HistoryEntry) {
+    val strings = LocalStrings.current
     val incoming = entry.direction == "in"
     val ok = entry.status == "ok"
 
@@ -128,7 +129,12 @@ private fun HistoryRow(entry: HistoryEntry) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (ok) "[OK]" else "[ERR]",
+                text = when (entry.status) {
+                    "ok" -> strings.historyStatusOk
+                    "declined" -> strings.historyStatusDeclined
+                    "cancelled" -> strings.historyStatusCancelled
+                    else -> strings.historyStatusFailed
+                },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (ok) FlatAccent else FlatError,

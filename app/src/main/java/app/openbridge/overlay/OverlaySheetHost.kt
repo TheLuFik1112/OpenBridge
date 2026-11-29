@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,8 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.openbridge.core.IncomingStage
 import app.openbridge.service.IncomingPrompt
+import app.openbridge.text.AppLocale
+import app.openbridge.ui.LocalStrings
 import app.openbridge.ui.OpenBridgeTheme
 import app.openbridge.ui.IncomingSheetContent
 import kotlinx.coroutines.delay
@@ -60,6 +64,7 @@ class OverlaySheetHost(
     private val context: Context,
     private val onAccept: (transferId: String, always: Boolean) -> Unit,
     private val onDecline: (transferId: String) -> Unit,
+    private val onCancel: (transferId: String) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var composeView: ComposeView? = null
@@ -100,20 +105,27 @@ class OverlaySheetHost(
                 setViewTreeSavedStateRegistryOwner(lifecycleOwner)
                 setViewTreeViewModelStoreOwner(lifecycleOwner)
                 setContent {
-                    OpenBridgeTheme {
-                        SheetOverlay(
-                            prompt = prompt,
-                            stage = stageState.value,
-                            onClose = ::close,
-                            onAccept = { always ->
-                                stageState.value = IncomingStage.Connecting
-                                onAccept(prompt.id, always)
-                            },
-                            onDecline = {
-                                onDecline(prompt.id)
-                                close()
-                            },
-                        )
+                    val strings by AppLocale.stringsFlow.collectAsState()
+                    CompositionLocalProvider(LocalStrings provides strings) {
+                        OpenBridgeTheme {
+                            SheetOverlay(
+                                prompt = prompt,
+                                stage = stageState.value,
+                                onClose = ::close,
+                                onAccept = { always ->
+                                    stageState.value = IncomingStage.Connecting
+                                    onAccept(prompt.id, always)
+                                },
+                                onDecline = {
+                                    onDecline(prompt.id)
+                                    close()
+                                },
+                                onCancel = {
+                                    onCancel(prompt.id)
+                                    close()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -173,6 +185,7 @@ private fun SheetOverlay(
     onClose: () -> Unit,
     onAccept: (Boolean) -> Unit,
     onDecline: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
@@ -228,6 +241,8 @@ private fun SheetOverlay(
                     stage = stage,
                     onAccept = onAccept,
                     onDecline = { animateOut(onDecline) },
+                    onCancel = { animateOut(onCancel) },
+                    onClose = { animateOut(onClose) },
                 )
             }
         }

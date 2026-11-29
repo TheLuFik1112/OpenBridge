@@ -7,6 +7,10 @@ import app.openbridge.core.Diag
 import app.openbridge.core.TransferDirection
 import app.openbridge.core.TransferMonitor
 import app.openbridge.net.Downloads
+import app.openbridge.net.TransferCancel
+import app.openbridge.net.TransferCancelledException
+import app.openbridge.net.TransferFailureException
+import app.openbridge.net.TransferFailureKind
 import app.openbridge.text.AppLocale
 import app.openbridge.util.NfcHelper
 import com.google.android.gms.common.api.ApiException
@@ -190,6 +194,9 @@ class NearbyP2pManager(
 
     @Volatile
     private var activeEndpointId: String? = null
+
+    @Volatile
+    private var sendCancelled = false
 
     @Volatile
     private var radioGeneration = 0
@@ -481,35 +488,50 @@ class NearbyP2pManager(
         Diag.log("nearby", "request declined: ${request?.name ?: endpointId}")
     }
 
+    fun cancelSend() {
+        sendCancelled = true
+        val endpoint = activeEndpointId ?: return
+        client?.let { disconnect(it, endpoint) }
+    }
+
     suspend fun send(
         deviceId: String,
         items: List<NearbyItem>,
+        cancel: TransferCancel? = null,
         onProgress: (Float, String) -> Unit,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         if (isTransferring) {
-            return@withContext Result.failure(IllegalStateException("Another transfer is already running"))
+            return@withContext Result.failure(
+                TransferFailureException(TransferFailureKind.BUSY),
+            )
         }
         isTransferring = true
+        sendCancelled = false
         var endpoint: String? = null
         try {
             runCatching {
-                require(items.isNotEmpty()) { "Nothing to send" }
-                val client = client ?: error("Google Play Services unavailable")
+                cancel?.check()
+                if (items.isEmpty()) throw TransferFailureException(TransferFailureKind.NOTHING_TO_SEND)
+                val client = client ?: throw TransferFailureException(TransferFailureKind.NO_SERVICE)
                 if (!running) start()
 
                 val endpointId = beginTransfer(client, deviceId)
-                    ?: error("Device not found nearby")
+                    ?: throw TransferFailureException(TransferFailureKind.DEVICE_NOT_FOUND)
                 endpoint = endpointId
                 activeEndpointId = endpointId
+                checkCancelled(cancel)
 
                 if (!connections.containsKey(endpointId)) {
                     val peerName = names[endpointId] ?: AppLocale.strings.deviceFallback
                     onProgress(0f, AppLocale.strings.connectingTo(peerName))
-                    if (!connect(client, deviceId, endpointId)) error("Could not connect")
+                    if (!connect(client, deviceId, endpointId)) {
+                        throw TransferFailureException(TransferFailureKind.CONNECT)
+                    }
                 }
+                checkCancelled(cancel)
 
-                if (!sendToEndpoint(client, endpointId, items, onProgress)) {
-                    error("Transfer interrupted")
+                if (!sendToEndpoint(client, endpointId, items, cancel, onProgress)) {
+                    throw TransferFailureException(TransferFailureKind.INTERRUPTED)
                 }
             }.onFailure { error ->
                 Diag.log("nearby", "send failed: $error")
@@ -519,8 +541,13 @@ class NearbyP2pManager(
             endpoint?.let { ep -> client?.let { disconnect(it, ep) } }
             isTransferring = false
             activeEndpointId = null
+            sendCancelled = false
             NfcHelper.clearHandoff()
         }
+    }
+
+    private fun checkCancelled(cancel: TransferCancel?) {
+        if (sendCancelled || cancel?.isCancelled == true) throw TransferCancelledException()
     }
 
     private suspend fun beginTransfer(
@@ -560,6 +587,7 @@ class NearbyP2pManager(
         client: ConnectionsClient,
         endpointId: String,
         items: List<NearbyItem>,
+        cancel: TransferCancel?,
         onProgress: (Float, String) -> Unit,
     ): Boolean {
         val peerName = names[endpointId] ?: AppLocale.strings.deviceFallback
@@ -575,24 +603,28 @@ class NearbyP2pManager(
         try {
             var base = 0L
             items.forEachIndexed { index, item ->
+                checkCancelled(cancel)
                 val name = itemName(item)
                 monitor.update(base, name, filesDone = index)
 
                 val payload = when (item) {
                     is NearbyItem.Text -> {
                         val bytes = (TEXT_PREFIX + item.text).toByteArray()
-                        require(bytes.size <= MAX_BYTES_PAYLOAD) {
-                            "Text is larger than ${MAX_BYTES_PAYLOAD / 1024} KB - send it as a file"
+                        if (bytes.size > MAX_BYTES_PAYLOAD) {
+                            throw TransferFailureException(TransferFailureKind.TEXT_TOO_LARGE)
                         }
                         Payload.fromBytes(bytes)
                     }
 
                     is NearbyItem.FileItem -> {
-                        deliver(
-                            client,
-                            endpointId,
-                            Payload.fromBytes((FILE_PREFIX + item.name).toByteArray()),
-                        )
+                        if (!deliver(
+                                client,
+                                endpointId,
+                                Payload.fromBytes((FILE_PREFIX + item.name).toByteArray()),
+                            )
+                        ) {
+                            throw TransferFailureException(TransferFailureKind.INTERRUPTED)
+                        }
                         Payload.fromFile(copyToCache(item.uri, item.name))
                     }
                 }
@@ -612,6 +644,7 @@ class NearbyP2pManager(
                 } finally {
                     payloadProgress.remove(payload.id)
                 }
+                checkCancelled(cancel)
                 if (!delivered) return false
 
                 base += itemBytes(item)
@@ -816,7 +849,7 @@ class NearbyP2pManager(
                     Payload.fromBytes((TOTAL_PREFIX + items.size).toByteArray()),
                 )
 
-                sent = sendToEndpoint(connectionsClient, endpointId, items) { fraction, stage ->
+                sent = sendToEndpoint(connectionsClient, endpointId, items, null) { fraction, stage ->
                     _progress.value = NearbyProgress(peerName, fraction, stage)
                 }
                 deliver(

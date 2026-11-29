@@ -32,7 +32,6 @@ import app.openbridge.text.AppLocale
 import app.openbridge.plugins.PluginUiRegistry
 import app.openbridge.plugins.ScriptPlugin
 import app.openbridge.text.AppStrings
-import app.openbridge.text.resolveStrings
 import app.openbridge.theme.BuiltInThemes
 import app.openbridge.theme.ThemeConfig
 import kotlinx.coroutines.Dispatchers
@@ -52,9 +51,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val sending = MutableStateFlow<SendState?>(null)
     val transfer: StateFlow<TransferProgress> = graph.monitor.state
-    val strings = MutableStateFlow<AppStrings>(
-        resolveStrings(graph.settings.appLanguage.value),
-    )
+    val strings: StateFlow<AppStrings> = AppLocale.stringsFlow
 
     private val _availableUpdate = MutableStateFlow<ReleaseInfo?>(null)
     val availableUpdate: StateFlow<ReleaseInfo?> = _availableUpdate.asStateFlow()
@@ -112,10 +109,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         Diag.log("viewmodel", "init")
-
-        viewModelScope.launch {
-            settings.appLanguage.collect { strings.value = resolveStrings(it) }
-        }
 
         viewModelScope.launch(Dispatchers.IO) {
             nearbySession.progress.collect { progress ->
@@ -249,6 +242,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendTo(peer: DiscoveredPeer) = sender.sendTo(peer)
 
+    fun cancelSend() = sender.cancelSend()
+
     fun sendClipboardNow() = sender.sendClipboardNow()
 
     fun ensurePortalUrl(onReady: (String) -> Unit) = packages.ensurePortalUrl(onReady)
@@ -269,8 +264,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAppLanguage(lang: String) {
-        val clean = settings.setAppLanguage(lang)
-        strings.value = resolveStrings(clean)
+        settings.setAppLanguage(lang)
     }
 
     fun setThemeMode(mode: String) {
@@ -298,8 +292,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     messages.value = s.themeImported(theme.name)
                 }
-                .onFailure { error ->
-                    messages.value = "${s.themeImportFailed}: ${error.message ?: s.unknownError}"
+                .onFailure {
+                    messages.value = s.themeImportFailed
                 }
         }
     }
@@ -329,8 +323,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     graph.pluginEngine.onInitPlugin(plugin.manifest.id)
                     messages.value = s.pluginImported(plugin.manifest.name)
                 }
-                .onFailure { error ->
-                    messages.value = "${s.pluginImportFailed}: ${error.message ?: s.unknownError}"
+                .onFailure {
+                    messages.value = s.pluginImportFailed
                 }
         }
     }
@@ -454,15 +448,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun serverStats(): String = buildString {
-        appendLine("Engine: ${if (engineReady.value) "ready" else "starting"}")
-        appendLine("Server: ${serverState.value}")
-        appendLine("Self-check: ${lastSelfCheck.value}")
-        appendLine("TLS port: 53530, web: 53531")
-        appendLine("Peers nearby: ${peers.value.size}")
-        appendLine("Trusted: ${trusted.value.count { !it.revoked }}")
-        appendLine("History entries: ${history.value.size}")
-        appendLine("LAN: UDP 53531")
-        append("Nearby: ${if (nearbyEnabledState.value) "available" else "none (no Play Services)"}")
+    fun serverStats(): String {
+        val s = strings.value
+        return buildString {
+            appendLine("${s.statsEngine}: ${if (engineReady.value) s.statsReady else s.statsStarting}")
+            appendLine("${s.statsServer}: ${serverState.value}")
+            appendLine("${s.statsSelfCheck}: ${lastSelfCheck.value}")
+            appendLine(s.statsPorts)
+            appendLine("${s.statsPeers}: ${peers.value.size}")
+            appendLine("${s.statsTrusted}: ${trusted.value.count { !it.revoked }}")
+            appendLine("${s.statsHistory}: ${history.value.size}")
+            appendLine(s.statsLan)
+            append("${s.statsNearby}: ${if (nearbyEnabledState.value) s.statsNearbyAvailable else s.statsNearbyNone}")
+        }
     }
 }

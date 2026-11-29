@@ -106,6 +106,9 @@ class TransferServer(private val g: AppGraph) {
                 val tid = call.parameters["tid"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val index = call.parameters["index"]?.toIntOrNull()
                     ?: return@get call.respond(HttpStatusCode.BadRequest)
+                if (g.incoming.wasCancelled(tid)) {
+                    return@get call.respond(HttpStatusCode.Gone)
+                }
                 if (!g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token"))) {
                     return@get call.respond(HttpStatusCode.Forbidden)
                 }
@@ -116,6 +119,9 @@ class TransferServer(private val g: AppGraph) {
                 val tid = call.parameters["tid"] ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val index = call.parameters["index"]?.toIntOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
+                if (g.incoming.wasCancelled(tid)) {
+                    return@post call.respond(HttpStatusCode.Gone)
+                }
                 if (!g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token"))) {
                     return@post call.respond(HttpStatusCode.Forbidden)
                 }
@@ -134,6 +140,9 @@ class TransferServer(private val g: AppGraph) {
                     ?: return@put call.respond(HttpStatusCode.BadRequest)
                 val chunk = call.request.queryParameters["chunk"]?.toIntOrNull()
                     ?: return@put call.respond(HttpStatusCode.BadRequest)
+                if (g.incoming.wasCancelled(tid)) {
+                    return@put call.respond(HttpStatusCode.Gone)
+                }
                 if (!g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token"))) {
                     return@put call.respond(HttpStatusCode.Forbidden)
                 }
@@ -149,6 +158,9 @@ class TransferServer(private val g: AppGraph) {
                 val tid = call.parameters["tid"] ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val index = call.parameters["index"]?.toIntOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest)
+                if (g.incoming.wasCancelled(tid)) {
+                    return@post call.respond(HttpStatusCode.Gone)
+                }
                 if (!g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token"))) {
                     return@post call.respond(HttpStatusCode.Forbidden)
                 }
@@ -156,8 +168,22 @@ class TransferServer(private val g: AppGraph) {
                 call.respond(if (result.ok) HttpStatusCode.OK else HttpStatusCode.Conflict, result)
             }
 
+            post("/v1/transfer/{tid}/cancel") {
+                val tid = call.parameters["tid"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                val authorized = g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token")) ||
+                    g.incoming.wasCancelled(tid)
+                if (!authorized) {
+                    return@post call.respond(HttpStatusCode.Forbidden)
+                }
+                g.incoming.cancel(tid)
+                call.respond(HttpStatusCode.OK)
+            }
+
             post("/v1/transfer/{tid}/complete") {
                 val tid = call.parameters["tid"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                if (g.incoming.wasCancelled(tid)) {
+                    return@post call.respond(HttpStatusCode.Gone)
+                }
                 if (!g.incoming.isValidToken(tid, call.request.header("X-Transfer-Token"))) {
                     return@post call.respond(HttpStatusCode.Forbidden)
                 }
@@ -170,7 +196,7 @@ class TransferServer(private val g: AppGraph) {
                 val token = call.request.queryParameters["t"]
                 if (!g.portal.check(token)) {
                     return@get call.respondText(
-                        "Access denied. Scan the QR code again.",
+                        app.openbridge.text.AppLocale.strings.portalAccessDenied,
                         status = HttpStatusCode.Forbidden,
                     )
                 }

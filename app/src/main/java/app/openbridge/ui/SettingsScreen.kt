@@ -325,7 +325,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                                         if (developerMode) {
                                             Spacer(Modifier.width(8.dp))
                                             Text(
-                                                "dev",
+                                                strings.devBadge,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                             )

@@ -26,7 +26,7 @@ fun NearbyProgressDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(LocalStrings.current.hide) }
         },
-        title = { Text(progress.peerName.ifBlank { "Nearby" }) },
+        title = { Text(progress.peerName.ifBlank { LocalStrings.current.deviceNearby }) },
         text = {
             Column {
                 Text(progress.text, style = MaterialTheme.typography.bodyMedium)

@@ -33,6 +33,7 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
         val prompt: IncomingPrompt,
         val accept: (Boolean) -> Unit,
         val decline: () -> Unit,
+        val cancel: () -> Unit,
     )
 
     private val pending = ConcurrentHashMap<String, Pending>()
@@ -42,6 +43,7 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
             context = context,
             onAccept = { id, always -> accept(id, always) },
             onDecline = { id -> decline(id) },
+            onCancel = { id -> cancel(id) },
         )
     }
 
@@ -52,6 +54,7 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
             prompt = IncomingPrompt.fromOffer(offer),
             accept = { always -> g.incoming.accept(offer.transferId, always) },
             decline = { g.incoming.decline(offer.transferId) },
+            cancel = { g.incoming.cancel(offer.transferId) },
         )
     }
 
@@ -73,6 +76,7 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
                 }
             },
             decline = { g.nearby.decline(request.endpointId) },
+            cancel = { g.nearby.decline(request.endpointId) },
         )
     }
 
@@ -80,8 +84,9 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
         prompt: IncomingPrompt,
         accept: (Boolean) -> Unit,
         decline: () -> Unit,
+        cancel: () -> Unit,
     ) {
-        pending[prompt.id] = Pending(prompt, accept, decline)
+        pending[prompt.id] = Pending(prompt, accept, decline, cancel)
 
         val app = context.applicationContext as? OpenBridgeApp
         when {
@@ -94,13 +99,17 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
     }
 
     fun accept(id: String, always: Boolean) {
-        val item = pending.remove(id) ?: return
-        item.accept(always)
-        g.notifier.cancel(id)
+        val item = pending[id] ?: return
         if (!item.prompt.trackProgress) {
+            pending.remove(id)
+            item.accept(always)
+            g.notifier.cancel(id)
             overlay.close()
             g.notifier.clearProgress(id)
+            return
         }
+        item.accept(always)
+        g.notifier.cancel(id)
     }
 
     fun decline(id: String) {
@@ -110,9 +119,19 @@ class IncomingPresenter(private val context: Context, private val g: AppGraph) {
         item.decline()
     }
 
+    fun cancel(id: String) {
+        val item = pending.remove(id) ?: return
+        overlay.close()
+        g.notifier.clearProgress(id)
+        item.cancel()
+    }
+
     fun onStage(transferId: String, stage: IncomingStage) {
         overlay.updateStage(transferId, stage)
-        if (stage is IncomingStage.Done) g.notifier.clearProgress(transferId)
+        if (stage is IncomingStage.Done || stage is IncomingStage.Failed) {
+            g.notifier.clearProgress(transferId)
+            pending.remove(transferId)
+        }
     }
 
     fun dismiss(transferId: String) {
@@ -153,8 +172,11 @@ class IncomingNotifier(private val context: Context) {
 
         val builder = NotificationCompat.Builder(context, RadarService.CHANNEL_INCOMING)
             .setSmallIcon(R.drawable.ic_stat_incoming)
-            .setContentTitle(prompt.peerName)
-            .setContentText("${prompt.headline} · ${prompt.transport.lowercase()}")
+            .setContentTitle(prompt.peerName.ifBlank { AppLocale.strings.deviceNearby })
+            .setContentText(
+                "${prompt.headline(AppLocale.strings)} · " +
+                    prompt.transportLabel(AppLocale.strings).lowercase(),
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)

@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.openbridge.OpenBridgeApp
 import app.openbridge.core.IncomingStage
+import app.openbridge.text.AppLocale
+import app.openbridge.ui.LocalStrings
 import app.openbridge.ui.OpenBridgeTheme
 import app.openbridge.ui.FlatSurface
 import app.openbridge.ui.IncomingSheetContent
@@ -57,60 +60,72 @@ class IncomingRequestActivity : ComponentActivity() {
         }
 
         setContent {
-            OpenBridgeTheme {
-                val stage by if (prompt.trackProgress) {
-                    graph.incoming.stage(promptId).collectAsState()
-                } else {
-                    remember { mutableStateOf<IncomingStage>(IncomingStage.Awaiting) }
-                }
-                val sheetState = rememberModalBottomSheetState(
-                    skipPartiallyExpanded = true,
-                )
-                val scope = rememberCoroutineScope()
-
-                fun close() {
-                    scope.launch {
-                        runCatching { sheetState.hide() }
-                        finish()
-                        overridePendingTransition(0, 0)
+            val strings by AppLocale.stringsFlow.collectAsState()
+            CompositionLocalProvider(LocalStrings provides strings) {
+                OpenBridgeTheme {
+                    val stage by if (prompt.trackProgress) {
+                        graph.incoming.stage(promptId).collectAsState()
+                    } else {
+                        remember { mutableStateOf<IncomingStage>(IncomingStage.Awaiting) }
                     }
-                }
+                    val sheetState = rememberModalBottomSheetState(
+                        skipPartiallyExpanded = true,
+                    )
+                    val scope = rememberCoroutineScope()
 
-                LaunchedEffect(stage) {
-                    when (stage) {
-                        IncomingStage.Connecting,
-                        is IncomingStage.Transferring,
-                        IncomingStage.Done,
-                        is IncomingStage.Failed -> close()
-                        IncomingStage.Awaiting -> Unit
+                    fun close() {
+                        scope.launch {
+                            runCatching { sheetState.hide() }
+                            finish()
+                            overridePendingTransition(0, 0)
+                        }
                     }
-                }
 
-                ModalBottomSheet(
-                    onDismissRequest = {
-                        graph.presenter.decline(promptId)
-                        close()
-                    },
-                    sheetState = sheetState,
-                    containerColor = FlatSurface,
-                    shape = RoundedCornerShape(0.dp),
-                    dragHandle = null,
-                    modifier = Modifier.fillMaxWidth(),
-                    tonalElevation = 0.dp,
-                    scrimColor = Color.Black.copy(alpha = 0.72f),
-                ) {
-                    IncomingSheetContent(
-                        prompt = prompt,
-                        stage = stage,
-                        onAccept = { always ->
-                            graph.presenter.accept(promptId, always)
-                            if (!prompt.trackProgress) close()
-                        },
-                        onDecline = {
-                            graph.presenter.decline(promptId)
+                    LaunchedEffect(stage) {
+                        when (stage) {
+                            IncomingStage.Done,
+                            is IncomingStage.Failed -> close()
+                            IncomingStage.Awaiting,
+                            IncomingStage.Connecting,
+                            is IncomingStage.Transferring -> Unit
+                        }
+                    }
+
+                    ModalBottomSheet(
+                        onDismissRequest = {
+                            if (stage is IncomingStage.Connecting || stage is IncomingStage.Transferring) {
+                                graph.presenter.cancel(promptId)
+                            } else {
+                                graph.presenter.decline(promptId)
+                            }
                             close()
                         },
-                    )
+                        sheetState = sheetState,
+                        containerColor = FlatSurface,
+                        shape = RoundedCornerShape(0.dp),
+                        dragHandle = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        tonalElevation = 0.dp,
+                        scrimColor = Color.Black.copy(alpha = 0.72f),
+                    ) {
+                        IncomingSheetContent(
+                            prompt = prompt,
+                            stage = stage,
+                            onAccept = { always ->
+                                graph.presenter.accept(promptId, always)
+                                if (!prompt.trackProgress) close()
+                            },
+                            onDecline = {
+                                graph.presenter.decline(promptId)
+                                close()
+                            },
+                            onCancel = {
+                                graph.presenter.cancel(promptId)
+                                close()
+                            },
+                            onClose = ::close,
+                        )
+                    }
                 }
             }
         }

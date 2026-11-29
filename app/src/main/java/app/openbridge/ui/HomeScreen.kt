@@ -246,10 +246,14 @@ fun HomeScreen(
             }
 
             if (transfer.isTransferring) {
-                item(key = "transfer", contentType = "card") { TransferCard(strings, transfer) }
+                item(key = "transfer", contentType = "card") {
+                    TransferCard(strings, transfer, onCancel = viewModel::cancelSend)
+                }
             } else {
                 sending?.let { state ->
-                    item(key = "sending", contentType = "card") { SendingCard(strings, state) }
+                    item(key = "sending", contentType = "card") {
+                        SendingCard(strings, state, onCancel = viewModel::cancelSend)
+                    }
                 }
             }
 
@@ -666,7 +670,11 @@ private fun QueueCard(
 }
 
 @Composable
-private fun TransferCard(strings: AppStrings, state: TransferProgress) {
+private fun TransferCard(
+    strings: AppStrings,
+    state: TransferProgress,
+    onCancel: () -> Unit,
+) {
     val receiving = state.direction == TransferDirection.RECEIVING
     Box(
         modifier = Modifier
@@ -747,12 +755,24 @@ private fun TransferCard(strings: AppStrings, state: TransferProgress) {
                     color = FlatTextMuted,
                 )
             }
+            if (!receiving) {
+                Spacer(Modifier.height(12.dp))
+                FlatSecondaryButton(
+                    text = strings.btnCancel,
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SendingCard(strings: AppStrings, state: SendState) {
+private fun SendingCard(
+    strings: AppStrings,
+    state: SendState,
+    onCancel: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -779,6 +799,12 @@ private fun SendingCard(strings: AppStrings, state: SendState) {
                 state.text,
                 style = MaterialTheme.typography.labelSmall,
                 color = FlatTextSecondary,
+            )
+            Spacer(Modifier.height(12.dp))
+            FlatSecondaryButton(
+                text = strings.btnCancel,
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

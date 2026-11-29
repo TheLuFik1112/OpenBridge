@@ -19,7 +19,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Folder
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,13 +53,15 @@ fun IncomingSheetContent(
     stage: IncomingStage,
     onAccept: (always: Boolean) -> Unit,
     onDecline: () -> Unit,
+    onCancel: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
     showHandle: Boolean = true,
 ) {
     val strings = LocalStrings.current
+    val peerName = prompt.peerName.ifBlank { strings.deviceNearby }
     var alwaysAccept by rememberSaveable(prompt.id) { mutableStateOf(false) }
     val busy = stage is IncomingStage.Connecting || stage is IncomingStage.Transferring
-    val failed = stage is IncomingStage.Failed
 
     Column(
         modifier = modifier
@@ -91,7 +91,7 @@ fun IncomingSheetContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = prompt.peerName.trim().take(1).uppercase().ifEmpty { "?" },
+                    text = peerName.trim().take(1).uppercase().ifEmpty { "?" },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = FlatAccent,
@@ -105,7 +105,7 @@ fun IncomingSheetContent(
                     color = FlatTextSecondary,
                 )
                 Text(
-                    text = prompt.peerName,
+                    text = peerName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = FlatTextPrimary,
@@ -113,24 +113,17 @@ fun IncomingSheetContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${prompt.platform.uppercase()} · ${prompt.transport}",
+                    text = "${prompt.platform.uppercase()} · ${prompt.transportLabel(strings)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = FlatTextMuted,
                     maxLines = 1,
-                )
-            }
-            IconButton(onClick = onDecline, enabled = !busy) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = strings.btnDecline,
-                    tint = FlatTextSecondary,
                 )
             }
         }
 
         Spacer(Modifier.height(12.dp))
         Text(
-            text = prompt.headline,
+            text = prompt.headline(strings),
             style = MaterialTheme.typography.bodyLarge,
             color = FlatTextPrimary,
         )
@@ -157,7 +150,7 @@ fun IncomingSheetContent(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = strings.alwaysAcceptFrom(prompt.peerName),
+                        text = strings.alwaysAcceptFrom(peerName),
                         style = MaterialTheme.typography.bodyMedium,
                         color = FlatTextPrimary,
                     )
@@ -181,24 +174,39 @@ fun IncomingSheetContent(
         }
 
         Row(Modifier.padding(top = 14.dp, bottom = 16.dp)) {
-            FlatSecondaryButton(
-                text = strings.btnDecline,
-                onClick = onDecline,
-                enabled = !busy,
-                modifier = Modifier.weight(1f).height(52.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            FlatPrimaryButton(
-                text = when (stage) {
-                    IncomingStage.Awaiting -> strings.btnAccept
-                    IncomingStage.Done -> strings.transferDone
-                    is IncomingStage.Failed -> strings.btnClose
-                    else -> strings.btnCancel
-                },
-                onClick = { if (failed) onDecline() else onAccept(alwaysAccept) },
-                enabled = !busy,
-                modifier = Modifier.weight(1.45f).height(52.dp),
-            )
+            when (stage) {
+                IncomingStage.Awaiting -> {
+                    FlatSecondaryButton(
+                        text = strings.btnDecline,
+                        onClick = onDecline,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    FlatPrimaryButton(
+                        text = strings.btnAccept,
+                        onClick = { onAccept(alwaysAccept) },
+                        modifier = Modifier.weight(1.45f).height(52.dp),
+                    )
+                }
+
+                IncomingStage.Connecting,
+                is IncomingStage.Transferring -> {
+                    FlatPrimaryButton(
+                        text = strings.btnCancel,
+                        onClick = onCancel,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                }
+
+                IncomingStage.Done,
+                is IncomingStage.Failed -> {
+                    FlatPrimaryButton(
+                        text = strings.btnClose,
+                        onClick = onClose,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                }
+            }
         }
     }
 }

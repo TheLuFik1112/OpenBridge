@@ -62,9 +62,12 @@ class Portal(
             .replace("__LANG_JSON__", JsonPrimitive(AppLocale.code).toString())
     }
 
-    private fun fallbackHtml(token: String): String = """
+    private fun fallbackHtml(token: String): String {
+        val strings = AppLocale.strings
+        val lang = AppLocale.code
+        return """
 <!doctype html>
-<html lang="en">
+<html lang="$lang">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -76,11 +79,12 @@ code{color:#C95D48}
 </style>
 </head>
 <body>
-<p>OpenBridge web interface is missing from this build.</p>
-<p>Token: <code>${token.replace("<", "&lt;")}</code></p>
+<p>${strings.portalMissing}</p>
+<p>${strings.portalTokenLabel}: <code>${token.replace("<", "&lt;")}</code></p>
 </body>
 </html>
 """.trimIndent()
+    }
 
     companion object {
         fun localIpAddress(): String {

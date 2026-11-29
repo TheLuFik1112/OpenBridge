@@ -217,6 +217,7 @@ interface AppStrings {
     val incomingFromDevice: String
     fun summaryFromClipboard(chars: Int): String
     fun summaryIncomingMixed(count: Int): String
+    val transportWifi: String
     val transportNearby: String
     val wantsText: String
     fun wantsFiles(count: Int): String
@@ -238,6 +239,10 @@ interface AppStrings {
 
     val historyEmpty: String
     val historyEmptyHint: String
+    val historyStatusOk: String
+    val historyStatusFailed: String
+    val historyStatusDeclined: String
+    val historyStatusCancelled: String
 
     val crashTitle: String
     fun crashBody(time: String): String
@@ -266,6 +271,34 @@ interface AppStrings {
     val channelIncomingDesc: String
     val channelTransfersName: String
     val unknownError: String
+
+    val devBadge: String
+    val portalMissing: String
+    val portalTokenLabel: String
+    val portalAccessDenied: String
+
+    val nearbyUnavailable: String
+    val deviceNotFound: String
+    val transferInterrupted: String
+    val textTooLarge: String
+    val fileUnavailable: String
+    val receiverRejectedFile: String
+    val finishFailed: String
+    val completeFailed: String
+
+    val statsEngine: String
+    val statsReady: String
+    val statsStarting: String
+    val statsServer: String
+    val statsSelfCheck: String
+    val statsPorts: String
+    val statsPeers: String
+    val statsTrusted: String
+    val statsHistory: String
+    val statsLan: String
+    val statsNearby: String
+    val statsNearbyAvailable: String
+    val statsNearbyNone: String
 }
 
 object RuStrings : AppStrings {
@@ -424,7 +457,7 @@ object RuStrings : AppStrings {
     override val sizeUnits = listOf("Б", "КБ", "МБ", "ГБ", "ТБ")
     override val speedSuffix = "/с"
     override fun summaryText(chars: Int) = "Текст • $chars симв."
-    override fun summaryFiles(count: Int, size: String) = "$count файл(ов) • $size"
+    override fun summaryFiles(count: Int, size: String) = "${fileWord(count)} • $size"
     override fun summaryMixed(count: Int) = "Файлы ($count) + текст"
 
     override fun sentTo(name: String) = "Отправлено: $name"
@@ -486,9 +519,10 @@ object RuStrings : AppStrings {
     override val incomingFromDevice = "Приём от устройства"
     override fun summaryFromClipboard(chars: Int) = "Текст из буфера • $chars симв."
     override fun summaryIncomingMixed(count: Int) = "Файлы ($count) и текст"
+    override val transportWifi = "WI-FI"
     override val transportNearby = "РЯДОМ"
     override val wantsText = "Хочет отправить текст из буфера"
-    override fun wantsFiles(count: Int) = "Хочет отправить файлы ($count)"
+    override fun wantsFiles(count: Int) = "Хочет отправить ${fileWord(count)}"
     override val wantsMixed = "Хочет отправить файлы и текст"
     override val deviceNearby = "Устройство рядом"
     override val wantsPackageNearby = "Хочет отправить пакет рядом"
@@ -503,10 +537,14 @@ object RuStrings : AppStrings {
     override val trustHint = "Ключ устройства сохранится, следующие передачи — без подтверждения"
     override val incomingPromptHint = "Отправитель рядом. Подтвердите приём, чтобы начать."
     override fun clipboardSummary(chars: Int) = "БУФЕР ОБМЕНА · $chars СИМВ."
-    override fun filesSummary(count: Int, size: String) = "$count ФАЙЛ(ОВ) · $size"
+    override fun filesSummary(count: Int, size: String) = "${fileWord(count)} · $size"
 
     override val historyEmpty = "История пуста"
     override val historyEmptyHint = "Здесь появятся отправленные и принятые передачи"
+    override val historyStatusOk = "ГОТОВО"
+    override val historyStatusFailed = "ОШИБКА"
+    override val historyStatusDeclined = "ОТКЛОНЕНО"
+    override val historyStatusCancelled = "ОТМЕНЕНО"
 
     override val crashTitle = "В работе приложения произошел сбой"
     override fun crashBody(time: String) = "OpenBridge закрылся $time. Отчёт с техническими деталями поможет всё починить."
@@ -535,6 +573,45 @@ object RuStrings : AppStrings {
     override val channelIncomingDesc = "Запросы на приём файлов и буфера обмена"
     override val channelTransfersName = "Передачи"
     override val unknownError = "Неизвестная ошибка"
+
+    override val devBadge = "DEV"
+    override val portalMissing = "Веб-интерфейс OpenBridge отсутствует в этой сборке."
+    override val portalTokenLabel = "Токен"
+    override val portalAccessDenied = "Доступ запрещён. Отсканируйте QR-код заново."
+
+    override val nearbyUnavailable = "Передача поблизости недоступна"
+    override val deviceNotFound = "Устройство не найдено поблизости"
+    override val transferInterrupted = "Передача прервана"
+    override val textTooLarge = "Текст слишком большой — отправьте его файлом"
+    override val fileUnavailable = "Файл недоступен"
+    override val receiverRejectedFile = "Получатель не принял файл"
+    override val finishFailed = "Не удалось завершить файл"
+    override val completeFailed = "Получатель не подтвердил передачу"
+
+    override val statsEngine = "Движок"
+    override val statsReady = "готов"
+    override val statsStarting = "запуск"
+    override val statsServer = "Сервер"
+    override val statsSelfCheck = "Самопроверка"
+    override val statsPorts = "Порты TLS: 53530, веб: 53531"
+    override val statsPeers = "Устройств рядом"
+    override val statsTrusted = "Доверенных"
+    override val statsHistory = "Записей истории"
+    override val statsLan = "LAN: UDP 53531"
+    override val statsNearby = "Nearby"
+    override val statsNearbyAvailable = "доступно"
+    override val statsNearbyNone = "нет (Google Play Services не найден)"
+
+    private fun fileWord(count: Int): String {
+        val mod10 = count % 10
+        val mod100 = count % 100
+        val word = when {
+            mod10 == 1 && mod100 != 11 -> "файл"
+            mod10 in 2..4 && mod100 !in 12..14 -> "файла"
+            else -> "файлов"
+        }
+        return "$count $word"
+    }
 }
 
 object EnStrings : AppStrings {
@@ -693,7 +770,7 @@ object EnStrings : AppStrings {
     override val sizeUnits = listOf("B", "KB", "MB", "GB", "TB")
     override val speedSuffix = "/s"
     override fun summaryText(chars: Int) = "Text • $chars chars"
-    override fun summaryFiles(count: Int, size: String) = "$count file(s) • $size"
+    override fun summaryFiles(count: Int, size: String) = "${fileWord(count)} • $size"
     override fun summaryMixed(count: Int) = "Files ($count) + text"
 
     override fun sentTo(name: String) = "Sent to $name"
@@ -755,9 +832,10 @@ object EnStrings : AppStrings {
     override val incomingFromDevice = "Receiving from a device"
     override fun summaryFromClipboard(chars: Int) = "Text from clipboard • $chars chars"
     override fun summaryIncomingMixed(count: Int) = "Files ($count) and text"
+    override val transportWifi = "WI-FI"
     override val transportNearby = "NEARBY"
     override val wantsText = "Wants to send text from the clipboard"
-    override fun wantsFiles(count: Int) = "Wants to send files ($count)"
+    override fun wantsFiles(count: Int) = "Wants to send ${fileWord(count)}"
     override val wantsMixed = "Wants to send files and text"
     override val deviceNearby = "Nearby device"
     override val wantsPackageNearby = "Wants to send a package nearby"
@@ -772,10 +850,14 @@ object EnStrings : AppStrings {
     override val trustHint = "The device key will be saved; future transfers skip confirmation"
     override val incomingPromptHint = "The sender is nearby. Confirm to start receiving."
     override fun clipboardSummary(chars: Int) = "CLIPBOARD · $chars CHARS"
-    override fun filesSummary(count: Int, size: String) = "$count FILE(S) · $size"
+    override fun filesSummary(count: Int, size: String) = "${fileWord(count)} · $size"
 
     override val historyEmpty = "History is empty"
     override val historyEmptyHint = "Sent and received transfers will appear here"
+    override val historyStatusOk = "DONE"
+    override val historyStatusFailed = "FAILED"
+    override val historyStatusDeclined = "DECLINED"
+    override val historyStatusCancelled = "CANCELLED"
 
     override val crashTitle = "The app crashed"
     override fun crashBody(time: String) = "OpenBridge closed at $time. A report with technical details will help fix it."
@@ -804,6 +886,37 @@ object EnStrings : AppStrings {
     override val channelIncomingDesc = "Requests to receive files and clipboard text"
     override val channelTransfersName = "Transfers"
     override val unknownError = "Unknown error"
+
+    override val devBadge = "DEV"
+    override val portalMissing = "The OpenBridge web interface is missing from this build."
+    override val portalTokenLabel = "Token"
+    override val portalAccessDenied = "Access denied. Scan the QR code again."
+
+    override val nearbyUnavailable = "Nearby transfer is unavailable"
+    override val deviceNotFound = "Device not found nearby"
+    override val transferInterrupted = "Transfer interrupted"
+    override val textTooLarge = "Text is too large — send it as a file"
+    override val fileUnavailable = "File unavailable"
+    override val receiverRejectedFile = "The receiver rejected the file"
+    override val finishFailed = "Could not finish the file"
+    override val completeFailed = "The receiver did not confirm the transfer"
+
+    override val statsEngine = "Engine"
+    override val statsReady = "ready"
+    override val statsStarting = "starting"
+    override val statsServer = "Server"
+    override val statsSelfCheck = "Self-check"
+    override val statsPorts = "TLS port: 53530, web: 53531"
+    override val statsPeers = "Peers nearby"
+    override val statsTrusted = "Trusted"
+    override val statsHistory = "History entries"
+    override val statsLan = "LAN: UDP 53531"
+    override val statsNearby = "Nearby"
+    override val statsNearbyAvailable = "available"
+    override val statsNearbyNone = "none (Google Play Services missing)"
+
+    private fun fileWord(count: Int): String =
+        if (count == 1) "1 file" else "$count files"
 }
 
 fun resolveStrings(languageCode: String): AppStrings {

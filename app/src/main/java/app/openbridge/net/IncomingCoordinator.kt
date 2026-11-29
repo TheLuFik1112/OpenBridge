@@ -34,6 +34,7 @@ class IncomingCoordinator(private val g: AppGraph) {
     private val pending = ConcurrentHashMap<String, Pending>()
     private val tokens = ConcurrentHashMap<String, String>()
     private val lastStageAt = ConcurrentHashMap<String, Long>()
+    private val cancelled = ConcurrentHashMap.newKeySet<String>()
 
     fun offer(id: String): TransferOffer? = pending[id]?.offer
 
@@ -120,6 +121,36 @@ class IncomingCoordinator(private val g: AppGraph) {
         item.decision.complete(false)
     }
 
+    fun wasCancelled(transferId: String): Boolean = cancelled.contains(transferId)
+
+    fun cancel(transferId: String) {
+        cancelled.add(transferId)
+        val item = pending[transferId]
+        if (item != null) {
+            val stage = IncomingStage.Failed(AppLocale.strings.transferCancelled)
+            item.stage.value = stage
+            g.presenter.onStage(transferId, stage)
+            g.history.add(
+                HistoryEntry(
+                    id = transferId,
+                    direction = "in",
+                    peerName = item.offer.sender.name,
+                    summary = item.offer.payload.summary(),
+                    bytes = item.offer.payload.filesOrEmpty.sumOf { it.size },
+                    files = item.offer.payload.filesOrEmpty.size,
+                    timestamp = System.currentTimeMillis(),
+                    status = "cancelled",
+                )
+            )
+        }
+        g.receiver.abort(transferId)
+        g.monitor.reset()
+        g.notifier.clearProgress(transferId)
+        tokens.remove(transferId)
+        lastStageAt.remove(transferId)
+        pending.remove(transferId)
+    }
+
     private fun acceptInternal(item: Pending): OfferResponse {
         val transferId = item.offer.transferId
         val token = UUID.randomUUID().toString()
@@ -187,7 +218,7 @@ class IncomingCoordinator(private val g: AppGraph) {
         val item = pending[transferId]
         val offer = item?.offer
 
-        val stage = if (result.ok) IncomingStage.Done else IncomingStage.Failed(result.reason)
+        val stage = if (result.ok) IncomingStage.Done else IncomingStage.Failed(AppLocale.strings.transferError)
         item?.stage?.value = stage
         g.presenter.onStage(transferId, stage)
         g.notifier.clearProgress(transferId)
@@ -223,6 +254,7 @@ class IncomingCoordinator(private val g: AppGraph) {
 
         tokens.remove(transferId)
         pending.remove(transferId)
+        cancelled.remove(transferId)
     }
 
     fun onProgress(transferId: String) {
@@ -234,6 +266,7 @@ class IncomingCoordinator(private val g: AppGraph) {
         pending.remove(transferId)
         tokens.remove(transferId)
         lastStageAt.remove(transferId)
+        cancelled.remove(transferId)
         g.monitor.reset()
     }
 
