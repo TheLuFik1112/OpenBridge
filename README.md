@@ -9,7 +9,7 @@ Direct device-to-device sharing. No internet, no cloud, no accounts.
 [![Version](https://img.shields.io/badge/version-1.2.1-C95D48?style=flat-square)](https://github.com/TheLuFik1112/OpenBridge/releases)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![License](https://img.shields.io/badge/license-MIT-121212?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-121212?style=flat-square)](LICENSE)
 
 [Download latest APK](https://github.com/TheLuFik1112/OpenBridge/releases/latest)
 
@@ -79,4 +79,4 @@ The APK is written to `app/build/outputs/apk/release/`. It is unsigned by defaul
 
 ## License
 
-Distributed under the [MIT License](LICENSE).
+Distributed under the [GNU General Public License v3.0](LICENSE).

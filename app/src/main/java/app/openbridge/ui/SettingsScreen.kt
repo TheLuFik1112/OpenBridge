@@ -332,13 +332,6 @@ fun SettingsScreen(viewModel: AppViewModel) {
                                         }
                                     }
                                     Text(
-                                        "${strings.versionLabel} $APP_VERSION",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
                                         strings.appDescription,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -776,4 +769,4 @@ private fun AboutLink(label: String, url: String) {
 }
 
 private const val REPO_URL = "https://github.com/TheLuFik1112/OpenBridge"
-private const val LICENSE_URL = "https://opensource.org/license/mit"
+private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
