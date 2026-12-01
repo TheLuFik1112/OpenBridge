@@ -6,7 +6,7 @@
 
 Прямая передача с устройства на устройство. Без интернета, облака и аккаунтов.
 
-[![Версия](https://img.shields.io/badge/версия-1.2.1-C95D48?style=flat-square)](https://github.com/TheLuFik1112/OpenBridge/releases)
+[![Версия](https://img.shields.io/badge/версия-1.2.2-C95D48?style=flat-square)](https://github.com/TheLuFik1112/OpenBridge/releases)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0-121212?style=flat-square)](LICENSE)
