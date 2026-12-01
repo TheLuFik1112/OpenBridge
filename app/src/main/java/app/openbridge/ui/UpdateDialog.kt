@@ -116,6 +116,7 @@ fun WhatsNewDialog(
             )
         },
         text = {
+            val notes = release.notes.ifBlank { strings.whatsNewFallback(release.version) }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -123,7 +124,7 @@ fun WhatsNewDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = release.notes,
+                    text = notes,
                     style = MaterialTheme.typography.bodySmall,
                     color = FlatTextPrimary,
                 )

@@ -24,6 +24,15 @@ object UpdateChecker {
 
     fun byTag(tag: String): ReleaseInfo? = fetch("$API/tags/$tag")
 
+    fun forVersion(version: String): ReleaseInfo? {
+        val clean = version.trim().removePrefix("v").removePrefix("V")
+        if (clean.isBlank()) return null
+        val tagged = byTag("v$clean")
+        if (tagged != null && tagged.version == clean) return tagged
+        val latest = latest() ?: return null
+        return latest.takeIf { it.version == clean }
+    }
+
     fun isNewer(candidate: String, current: String): Boolean {
         val left = numbers(candidate)
         val right = numbers(current)

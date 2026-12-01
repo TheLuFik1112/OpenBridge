@@ -441,11 +441,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _whatsNew.value = ReleaseInfo(
             version = APP_VERSION,
             name = APP_VERSION,
-            notes = strings.value.whatsNewBody,
+            notes = "",
             publishedAt = "",
             pageUrl = UpdateChecker.RELEASES_PAGE,
             apkUrl = null,
         )
+        viewModelScope.launch(Dispatchers.IO) {
+            val release = UpdateChecker.forVersion(APP_VERSION) ?: return@launch
+            if (release.notes.isBlank()) return@launch
+            if (_whatsNew.value?.version != APP_VERSION) return@launch
+            _whatsNew.value = release.copy(version = APP_VERSION, apkUrl = null)
+        }
     }
 
     fun serverStats(): String {

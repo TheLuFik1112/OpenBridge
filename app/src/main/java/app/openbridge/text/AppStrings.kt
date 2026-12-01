@@ -150,7 +150,7 @@ interface AppStrings {
     val updateCheckFailed: String
     val updateReleaseDate: String
     fun whatsNewTitle(version: String): String
-    val whatsNewBody: String
+    fun whatsNewFallback(version: String): String
 
     val sizeUnits: List<String>
     val speedSuffix: String
@@ -450,9 +450,7 @@ object RuStrings : AppStrings {
     override val updateCheckFailed = "Не удалось проверить обновления"
     override val updateReleaseDate = "Дата выхода"
     override fun whatsNewTitle(version: String) = "Что нового в $version"
-    override val whatsNewBody = "• Проверка обновлений и окно «Что нового»\n" +
-            "• Кнопка обновления списка устройств и выбор сетевого интерфейса\n" +
-            "• Отправка файлов и текста через системное меню «Поделиться»"
+    override fun whatsNewFallback(version: String) = "Обновлено до $version."
 
     override val sizeUnits = listOf("Б", "КБ", "МБ", "ГБ", "ТБ")
     override val speedSuffix = "/с"
@@ -763,9 +761,7 @@ object EnStrings : AppStrings {
     override val updateCheckFailed = "Could not check for updates"
     override val updateReleaseDate = "Released"
     override fun whatsNewTitle(version: String) = "What's new in $version"
-    override val whatsNewBody = "• Update checker and \"What's New\" dialog\n" +
-            "• Device list refresh with network interface picker\n" +
-            "• Share files and text through the Android share sheet"
+    override fun whatsNewFallback(version: String) = "Updated to $version."
 
     override val sizeUnits = listOf("B", "KB", "MB", "GB", "TB")
     override val speedSuffix = "/s"
